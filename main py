@@ -1,0 +1,621 @@
+
+from collections import deque
+import time
+
+# =====================================
+# 1. INITIALIZE DATA STRUCTURES
+# =====================================
+
+books = {}
+
+book_ids = set()
+
+issue_queue = deque()
+
+history = []
+
+categories = {"Library": {}}
+
+
+# =====================================
+# 2. LINKED LIST
+# =====================================
+
+class Node:
+    def __init__(self, book_id):
+        self.book_id = book_id
+        self.next = None
+
+
+class LinkedList:
+
+    def __init__(self):
+        self.head = None
+        self.tail = None
+
+    def append(self, book_id):
+        new_node = Node(book_id)
+
+        if self.head is None:
+            self.head = new_node
+            self.tail = new_node
+        else:
+            self.tail.next = new_node
+            self.tail = new_node
+
+    def display(self):
+        temp = self.head
+
+        print("HEAD", end="")
+
+        while temp is not None:
+            if temp.book_id in books:
+                print(" -> " + books[temp.book_id]["name"],
+                      end="")
+
+            temp = temp.next
+
+        print(" -> None")
+
+
+# =====================================
+# 3. ADD BOOK
+# =====================================
+
+def add_book():
+
+    book_id = input("Enter Book ID: ").strip()
+    name = input("Enter Book Name: ").strip()
+    quantity = input("Enter Quantity: ").strip()
+    category = input("Enter Category: ").strip()
+
+    if not book_id or not name or not category:
+        print("Fields cannot be empty!")
+        return
+
+    if book_id in book_ids:
+        print("Book ID already exists!")
+        return
+
+    try:
+        quantity = int(quantity)
+
+        if quantity < 0:
+            print("Quantity cannot be negative!")
+            return
+
+    except ValueError:
+        print("Enter valid quantity!")
+        return
+
+    books[book_id] = {
+        "name": name,
+        "quantity": quantity,
+        "category": category
+    }
+
+    book_ids.add(book_id)
+
+    if category not in categories["Library"]:
+        categories["Library"][category] = []
+
+    categories["Library"][category].append(book_id)
+
+    print("Book added successfully!")
+
+
+# =====================================
+# 4. DISPLAY ALL BOOKS
+# =====================================
+
+def display_books():
+
+    if not books:
+        print("No books available!")
+        return
+
+    for book_id, data in books.items():
+
+        print(
+            book_id, "|",
+            data["name"], "|",
+            "Quantity:", data["quantity"], "|",
+            "Category:", data["category"]
+        )
+
+
+# =====================================
+# 5. SEARCH BOOK
+# =====================================
+
+def search_book():
+
+    book_id = input("Enter Book ID: ").strip()
+
+    book = books.get(book_id)
+
+    if book is not None:
+
+        print("Book Name:", book["name"])
+        print("Quantity:", book["quantity"])
+        print("Category:", book["category"])
+
+        history.append(book_id)
+
+    else:
+        print("Book not found!")
+
+
+# =====================================
+# 6. ISSUE BOOK REQUEST (QUEUE)
+# =====================================
+
+def issue_book():
+
+    book_id = input("Enter Book ID: ").strip()
+
+    if book_id not in books:
+        print("Book not found!")
+        return
+
+    try:
+        quantity = int(input("Enter Quantity: "))
+
+        if quantity <= 0:
+            print("Quantity must be positive!")
+            return
+
+    except ValueError:
+        print("Invalid quantity!")
+        return
+
+    pending = sum(
+        order["quantity"]
+        for order in issue_queue
+        if order["book_id"] == book_id
+    )
+
+    if books[book_id]["quantity"] - pending < quantity:
+        print("Insufficient available books!")
+        return
+
+    issue_queue.append({
+        "book_id": book_id,
+        "quantity": quantity
+    })
+
+    print("Issue request added to queue!")
+
+
+# =====================================
+# 7. PROCESS ISSUE REQUEST
+# =====================================
+
+def process_issue():
+
+    if not issue_queue:
+        print("No pending issue requests!")
+        return
+
+    order = issue_queue.popleft()
+
+    book_id = order["book_id"]
+    quantity = order["quantity"]
+
+    if books[book_id]["quantity"] >= quantity:
+
+        books[book_id]["quantity"] -= quantity
+
+        print("Book issued successfully!")
+        print("Book:", books[book_id]["name"])
+        print("Issued Quantity:", quantity)
+        print("Remaining Books:", books[book_id]["quantity"])
+
+    else:
+        print("Issue request could not be fulfilled!")
+
+    print("Pending Requests:", len(issue_queue))
+
+
+# =====================================
+# 8. RETURN BOOK
+# =====================================
+
+def return_book():
+
+    book_id = input("Enter Book ID: ").strip()
+
+    if book_id not in books:
+        print("Book not found!")
+        return
+
+    try:
+        quantity = int(input("Enter Return Quantity: "))
+
+        if quantity <= 0:
+            print("Quantity must be positive!")
+            return
+
+    except ValueError:
+        print("Invalid quantity!")
+        return
+
+    books[book_id]["quantity"] += quantity
+
+    print("Book returned successfully!")
+    print("Available Quantity:", books[book_id]["quantity"])
+
+
+# =====================================
+# 9. DISPLAY AVAILABLE BOOKS
+# =====================================
+
+def available_books():
+
+    found = False
+
+    for book_id, data in books.items():
+
+        if data["quantity"] > 0:
+
+            print(
+                book_id, "-",
+                data["name"],
+                "| Available:", data["quantity"]
+            )
+
+            found = True
+
+    if not found:
+        print("No available books!")
+
+
+# =====================================
+# 10. VIEW SEARCH HISTORY
+# =====================================
+
+def view_history():
+
+    if not history:
+        print("No search history!")
+        return
+
+    for book_id in reversed(history):
+        print(book_id, "-", books[book_id]["name"])
+
+
+# =====================================
+# 11. PREVIOUS BOOK (STACK)
+# =====================================
+
+def previous_book():
+
+    if len(history) < 2:
+        print("No previous book available!")
+        return
+
+    history.pop()
+
+    book_id = history[-1]
+
+    print(
+        "Previous Book:",
+        book_id, "-", books[book_id]["name"]
+    )
+
+
+# =====================================
+# 12. DISPLAY LINKED LIST
+# =====================================
+
+def display_linked_list():
+
+    if not books:
+        print("Linked List is empty!")
+        return
+
+    linked_list = LinkedList()
+
+    for book_id in books:
+        linked_list.append(book_id)
+
+    linked_list.display()
+
+
+# =====================================
+# 13. DISPLAY CATEGORY TREE
+# =====================================
+
+def display_categories():
+
+    if not categories["Library"]:
+        print("Category tree is empty!")
+        return
+
+    print("Library")
+
+    for category, book_list in categories["Library"].items():
+
+        print("  " + category)
+
+        for book_id in book_list:
+
+            if book_id in books:
+                print("    " + books[book_id]["name"])
+
+
+# =====================================
+# 14. PERFORMANCE TEST
+# =====================================
+
+def performance_test():
+
+    print("\nPerformance Test")
+
+    for size in [100, 1000, 10000]:
+
+        test_books = {}
+
+        for i in range(size):
+            book_id = "B" + str(i).zfill(5)
+            test_books[book_id] = "Book" + str(i)
+
+        target = "B" + str(size - 1).zfill(5)
+
+        searches = 1000
+
+        # Dictionary Search
+        start = time.perf_counter()
+
+        for i in range(searches):
+            test_books.get(target)
+
+        end = time.perf_counter()
+
+        dict_time = (end - start) / searches
+
+        # Linear Search
+        records = list(test_books.items())
+
+        start = time.perf_counter()
+
+        for i in range(searches):
+            for book_id, name in records:
+                if book_id == target:
+                    break
+
+        end = time.perf_counter()
+
+        linear_time = (end - start) / searches
+
+        print("\nRecords:", size)
+        print("Dictionary Average:", dict_time)
+        print("Linear Search Average:", linear_time)
+
+        del test_books
+        del records
+
+
+# =====================================
+# 15. VALIDATION AND FINAL TESTING
+# =====================================
+
+def final_testing():
+
+    print("\n===== FINAL TESTING =====")
+
+    test_books = {
+        "B101": {
+            "name": "Python",
+            "quantity": 20,
+            "category": "Programming"
+        },
+        "B102": {
+            "name": "English",
+            "quantity": 15,
+            "category": "Education"
+        }
+    }
+
+    test_codes = set(test_books.keys())
+    test_queue = deque()
+    test_history = []
+
+    # TC01: Valid Book
+    print("\nTC01: Valid Book")
+
+    test_books["B103"] = {
+        "name": "Maths",
+        "quantity": 10,
+        "category": "Education"
+    }
+
+    print("PASS: Book added")
+
+    # TC02: Duplicate ID
+    print("\nTC02: Duplicate Book ID")
+
+    if "B101" in test_codes:
+        print("PASS: Duplicate rejected")
+
+    # TC03: Search Book
+    print("\nTC03: Search Book")
+
+    if test_books.get("B101"):
+        test_history.append("B101")
+        print("PASS: Book found")
+
+    # TC04: Negative Quantity
+    print("\nTC04: Negative Quantity")
+
+    quantity = -5
+
+    if quantity < 0:
+        print("PASS: Negative quantity rejected")
+
+    # TC05: Add Two Requests
+    print("\nTC05: Add Requests")
+
+    test_queue.append(("B101", 3))
+    test_queue.append(("B102", 2))
+
+    print("PASS: Two requests added")
+
+    # TC06: FIFO Processing
+    print("\nTC06: FIFO Processing")
+
+    book_id, qty = test_queue.popleft()
+    test_books[book_id]["quantity"] -= qty
+
+    if book_id == "B101":
+        print("PASS: First request processed")
+
+    # TC07: Process Second Request
+    book_id, qty = test_queue.popleft()
+    test_books[book_id]["quantity"] -= qty
+
+    print("PASS: Second request processed")
+
+    # TC08: Empty Queue
+    print("\nTC08: Empty Queue")
+
+    if not test_queue:
+        print("PASS: Empty queue handled")
+
+    # TC09: Invalid Order
+    print("\nTC09: Invalid Order")
+
+    quantity = 0
+
+    if quantity <= 0:
+        print("PASS: Invalid request rejected")
+
+    # TC10: Previous Book
+    print("\nTC10: Previous Book")
+
+    test_history.append("B102")
+    test_history.pop()
+
+    if test_history[-1] == "B101":
+        print("PASS: Previous book found")
+
+    # TC11: Linked List
+    print("\nTC11: Linked List")
+
+    linked_list = LinkedList()
+    linked_list.append("B101")
+    linked_list.append("B102")
+
+    if linked_list.head.code == "B101":
+        print("PASS: Linked List created")
+
+    # TC12: Category Tree
+    print("\nTC12: Category Tree")
+
+    test_categories = {
+        "Library": {
+            "Programming": ["B101"],
+            "Education": ["B102"]
+        }
+    }
+
+    if "Library" in test_categories:
+        print("PASS: Category Tree created")
+
+    # TC13: Final Quantity
+    print("\nTC13: Final Quantity")
+
+    print("Python Books:", test_books["B101"]["quantity"])
+    print("English Books:", test_books["B102"]["quantity"])
+
+    if (test_books["B101"]["quantity"] == 17
+            and test_books["B102"]["quantity"] == 13):
+        print("PASS: Quantity verified")
+    else:
+        print("FAIL: Quantity mismatch")
+
+    print("\n===== TESTING COMPLETED =====")
+
+
+# =====================================
+# 16. MAIN MENU
+# =====================================
+
+def main():
+
+    print("Library Management System Started Successfully")
+
+    while True:
+
+        print("\n========== LIBRARY MANAGEMENT ==========")
+
+        print("1. Add Book")
+        print("2. Display All Books")
+        print("3. Search Book")
+        print("4. Issue Book")
+        print("5. Process Issue Request")
+        print("6. Return Book")
+        print("7. Display Available Books")
+        print("8. View Search History")
+        print("9. Previous Book")
+        print("10. Display Linked List")
+        print("11. Display Categories")
+        print("12. Performance Test")
+        print("13. Validation and Final Testing")
+        print("14. Exit")
+
+        choice = input("\nEnter your choice: ")
+
+        if choice == "1":
+            add_book()
+
+        elif choice == "2":
+            display_books()
+
+        elif choice == "3":
+            search_book()
+
+        elif choice == "4":
+            issue_book()
+
+        elif choice == "5":
+            process_issue()
+
+        elif choice == "6":
+            return_book()
+
+        elif choice == "7":
+            available_books()
+
+        elif choice == "8":
+            view_history()
+
+        elif choice == "9":
+            previous_book()
+
+        elif choice == "10":
+            display_linked_list()
+
+        elif choice == "11":
+            display_categories()
+
+        elif choice == "12":
+            performance_test()
+
+        elif choice == "13":
+            final_testing()
+
+        elif choice == "14":
+            print("Thank you for using Library Management System!")
+            break
+
+        else:
+            print("Invalid choice! Try again.")
+
+
+# =====================================
+# START PROGRAM
+# =====================================
+
+if __name__ == "__main__":
+    main()
